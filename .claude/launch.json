@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "socius-emailing",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["src/server.ts"],
+      "port": 3001,
+      "env": {
+        "PORT": "3001",
+        "BASE_URL": "http://localhost:3001",
+        "DATABASE_URL": "postgres://postgres@127.0.0.1:5434/postgres",
+        "DATABASE_POOL_MAX": "1"
+      }
+    }
+  ]
+}
