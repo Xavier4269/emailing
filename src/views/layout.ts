@@ -4,6 +4,7 @@ import { html, raw, safeColor, type SafeHtml } from '../lib/html.ts';
 import { initials } from '../lib/format.ts';
 import { settings } from '../db/index.ts';
 import { csrf, icon } from './ui.ts';
+import { profileMenu, spaceBanner, type Space, type SpaceKey } from './spaces.ts';
 
 type NavItem = { label: string; href: string; icon: string; perm?: Perm; count?: 'active' | 'drafts' };
 
@@ -47,7 +48,7 @@ function head(title: string, org: Record<string, string>, scripts: string[] = []
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>${title} · ${org.org_name}</title>
-  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/app.css?v=2">
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <script src="/static/app.js?v=2" defer></script>
   ${scripts.map((s) => html`<script src="/static/${s}" defer></script>`)}
@@ -67,9 +68,47 @@ function isActive(req: Request, href: string): boolean {
 }
 
 /** Page de l'espace de gestion (barre latérale). */
+// ---------------------------------------------------------------------------
+// Sélecteur d'espace (menu du profil)
+// ---------------------------------------------------------------------------
+// Pas d'espace personnel : le sélecteur relie l'espace de travail et l'administration.
+const ADMIN_PATHS = ['/parametres', '/expediteurs', '/utilisateurs', '/audit', '/journal'];
+
+function userSpaces(req: Request): Space[] {
+  const user = req.user!;
+  const spaces: Space[] = [{ key: 'gestion', label: 'Espace e-mailing', hint: 'Campagnes, modèles, destinataires', href: '/', icon: 'layers' }];
+  if (can(user, 'settings') || can(user, 'users')) {
+    spaces.push({ key: 'admin', label: 'Administration', hint: 'Paramètres, utilisateurs, journaux', href: can(user, 'settings') ? '/parametres' : '/utilisateurs', icon: 'shield' });
+  }
+  return spaces;
+}
+
+function currentSpace(req: Request): SpaceKey {
+  const p = req.originalUrl.split('?')[0].replace(/\/+$/, '') || '/';
+  return ADMIN_PATHS.some((a) => p === a || p.startsWith(`${a}/`)) ? 'admin' : 'gestion';
+}
+
+/** Menu du profil (comptes qui ont au moins deux espaces), sinon le lien habituel vers le compte. */
+function meBlock(req: Request, spaces: Space[], space: SpaceKey): SafeHtml {
+  const user = req.user!;
+  if (spaces.length < 2) {
+    return html`<a class="me" href="/compte/securite">
+        <span class="avatar">${initials(user.name)}</span>
+        <span class="me-text"><strong>${user.name}</strong><small>${ROLE_LABELS[user.role]}</small></span>
+      </a>`;
+  }
+  return profileMenu(req, {
+    name: user.name, role: ROLE_LABELS[user.role], avatar: html`<span class="avatar">${initials(user.name)}</span>`,
+    spaces, current: space, placement: 'up',
+    links: [{ label: 'Mon compte et sécurité', href: '/compte/securite', icon: 'lock' }],
+  });
+}
+
 export function appPage(req: Request, res: Response, title: string, body: unknown, opts: { scripts?: string[] } = {}): string {
   const org = settings();
   const user = req.user!;
+  const spaces = userSpaces(req);
+  const space = currentSpace(req);
   const nav = NAV.map((g) => {
     const items = g.items.filter((i) => !i.perm || can(user, i.perm));
     if (!items.length) return '';
@@ -90,14 +129,12 @@ ${head(title, org, opts.scripts)}
     </a>
     <nav class="nav">${nav}</nav>
     <div class="sidebar-foot">
-      <a class="me" href="/compte/securite">
-        <span class="avatar">${initials(user.name)}</span>
-        <span class="me-text"><strong>${user.name}</strong><small>${ROLE_LABELS[user.role]}</small></span>
-      </a>
+      ${meBlock(req, spaces, space)}
       <form method="post" action="/deconnexion">${csrf(req)}<button class="icon-btn" title="Se déconnecter" aria-label="Se déconnecter">${icon('logout')}</button></form>
     </div>
   </aside>
   <div class="main">
+    ${spaceBanner(req, spaces, space, 'gestion')}
     <header class="topbar">
       <button class="icon-btn mobile-only" type="button" data-toggle-sidebar aria-label="Menu">${icon('menu')}</button>
       ${can(user, 'contacts:read')
