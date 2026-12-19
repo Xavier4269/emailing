@@ -5,6 +5,7 @@ import { initials } from '../lib/format.ts';
 import { settings } from '../db/index.ts';
 import { csrf, icon } from './ui.ts';
 import { profileMenu, spaceBanner, type Space, type SpaceKey } from './spaces.ts';
+import { botidScriptTag } from '../lib/botid.ts';
 
 type NavItem = { label: string; href: string; icon: string; perm?: Perm; count?: 'active' | 'drafts' };
 
@@ -51,6 +52,7 @@ function head(title: string, org: Record<string, string>, scripts: string[] = []
   <link rel="stylesheet" href="/static/app.css?v=2">
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <script src="/static/app.js?v=2" defer></script>
+  ${raw(botidScriptTag())}
   ${scripts.map((s) => html`<script src="/static/${s}" defer></script>`)}
 </head>`;
 }
